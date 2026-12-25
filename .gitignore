@@ -1,0 +1,28 @@
+# Secrets: never commit credentials
+.env
+*.pem
+.aws/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Local data (generated, can be rebuilt with the fixed seed)
+data/
+lake/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Airflow runtime files
+airflow/logs/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
