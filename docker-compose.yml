@@ -33,6 +33,7 @@ services:
       - "127.0.0.1:${ERP_FR_PORT:-5433}:5432"
     volumes:
       - erp_fr_data:/var/lib/postgresql
+      - ./sql/erp_fr/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
 
   erp_de:
     <<: *erp
@@ -43,6 +44,7 @@ services:
       - "127.0.0.1:${ERP_DE_PORT:-5434}:5432"
     volumes:
       - erp_de_data:/var/lib/postgresql
+      - ./sql/erp_de/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
 
   erp_us:
     <<: *erp
@@ -53,6 +55,7 @@ services:
       - "127.0.0.1:${ERP_US_PORT:-5435}:5432"
     volumes:
       - erp_us_data:/var/lib/postgresql
+      - ./sql/erp_us/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
 
 volumes:
   erp_fr_data:
