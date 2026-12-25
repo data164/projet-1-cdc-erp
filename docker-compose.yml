@@ -1,0 +1,60 @@
+name: disjonova-cdc
+
+# Shared settings of the three fake ERPs
+x-postgres-env: &postgres-env
+  POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+x-erp: &erp
+  image: disjonova/postgres-wal2json:18
+  build: ./docker/postgres
+  restart: unless-stopped
+  command:
+    - postgres
+    - -c
+    - wal_level=logical # write enough detail in the WAL for logical decoding
+    - -c
+    - output_plugin_libraries=pgoutput,test_decoding,wal2json # wal2json must be allowed explicitly
+    - -c
+    - max_slot_wal_keep_size=${MAX_SLOT_WAL_KEEP_SIZE:-1GB}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+
+services:
+  erp_fr:
+    <<: *erp
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: erp_fr
+    ports:
+      - "127.0.0.1:${ERP_FR_PORT:-5433}:5432"
+    volumes:
+      - erp_fr_data:/var/lib/postgresql
+
+  erp_de:
+    <<: *erp
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: erp_de
+    ports:
+      - "127.0.0.1:${ERP_DE_PORT:-5434}:5432"
+    volumes:
+      - erp_de_data:/var/lib/postgresql
+
+  erp_us:
+    <<: *erp
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: erp_us
+    ports:
+      - "127.0.0.1:${ERP_US_PORT:-5435}:5432"
+    volumes:
+      - erp_us_data:/var/lib/postgresql
+
+volumes:
+  erp_fr_data:
+  erp_de_data:
+  erp_us_data:
