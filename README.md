@@ -40,3 +40,26 @@ Mesuré avec la graine 42, après 500 opérations, sur des données synthétique
 | **Part de lignes fausses dans la copie** | **5,41 %** | **6,32 %** | **5,76 %** |
 
 Ces pourcentages dépendent des réglages du générateur : 10 % de suppressions, 5 % de mises à jour en masse (3 à 10 commandes chacune), 10 jours simulés et environ 10 600 lignes par ERP. Ils montrent le mécanisme de la perte, pas un taux valable pour une vraie entreprise.
+
+## Remplacer le batch par du CDC
+
+Le lecteur CDC suit le journal des changements de PostgreSQL (réplication logique, wal2json) et écrit chaque changement dans des fichiers bruts, rangés par source et par date.
+
+```
+python -m cdc setup                      # compte du lecteur : réplication et lecture seulement
+python -m cdc read                       # suivre les trois journaux, Ctrl+C pour arrêter
+python -m cdc status                     # retard de lecture et place restante avant de perdre le slot
+python -m experiments.compare --yes      # batch et CDC sur les mêmes opérations (vide puis remplit les ERP)
+```
+
+Mesuré avec la graine 42, sur les mêmes ERP et les mêmes 960 opérations par ERP. Le lecteur a été coupé deux fois pendant l'expérience :
+
+| | erp_fr | erp_de | erp_us |
+|---|---|---|---|
+| Lignes fausses avec le batch | 5,41 % | 6,32 % | 5,76 % |
+| **Lignes fausses avec le CDC** | **0 %** | **0 %** | **0 %** |
+| Commandes supprimées encore présentes, batch | 84 / 86 | 90 / 92 | 94 / 95 |
+| Commandes supprimées encore présentes, CDC | 0 / 86 | 0 / 92 | 0 / 95 |
+| Changements reçus deux fois après les coupures, puis retirés | 112 | 118 | 52 |
+
+La livraison est « au moins une fois » : une coupure peut créer des doublons dans les fichiers bruts, jamais un trou. Chaque changement porte un identifiant (source, position du commit, numéro d'ordre) qui permet de les retirer.
