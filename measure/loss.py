@@ -7,7 +7,7 @@ would be counted as lost.
 from collections import Counter
 from dataclasses import dataclass, field
 
-from batch.extract import Rows
+from common.rows import Rows
 from generator.erps import Erp
 
 

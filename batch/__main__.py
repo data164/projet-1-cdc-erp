@@ -6,8 +6,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from threading import Event
 
-from batch.extract import BatchLake, primary_key, read_rows
+from batch.extract import BatchLake
 from batch.loss import batch_loss
+from cdc.lake import CDC_LAKE_DIRECTORY, CdcLake
+from common.rows import primary_key, read_rows
 from generator.__main__ import REGISTER_DIRECTORY
 from generator.database import PROJECT_ROOT, connect
 from generator.erps import ERPS, Erp
@@ -61,14 +63,18 @@ def experiment(erp: Erp, days: int, operations_per_day: int) -> list[Loss]:
 
 
 def show_order(erp: Erp, order_key: str) -> None:
-    """Look for one order in the ERP, in the copy and in the register."""
+    """Look for one order in the ERP, in both copies and in the register."""
     lake = BatchLake(LAKE_DIRECTORY, erp)
+    cdc_lake = CdcLake(CDC_LAKE_DIRECTORY, erp)
+    cdc_copy = cdc_lake.rebuild_copy() if cdc_lake.initial_copy() else None
     with closing(connect(erp)) as connection, connection, connection.cursor() as cursor:
         for table, column in ((erp.orders, erp.orders.key), (erp.lines, erp.line_order)):
             in_erp = [row for row in read_rows(cursor, table) if row[column] == order_key]
             copy = lake.rebuild_copy(table, primary_key(cursor, table)).values()
-            in_copy = [row for row in copy if row[column] == order_key]
-            for place, rows in (("ERP ", in_erp), ("COPY", in_copy)):
+            places = [("ERP       ", in_erp), ("BATCH COPY", [row for row in copy if row[column] == order_key])]
+            if cdc_copy is not None:
+                places.append(("CDC COPY  ", [row for row in cdc_copy[table.name].values() if row[column] == order_key]))
+            for place, rows in places:
                 print(f"{place} {table.name}: {len(rows)} row(s)")
                 for row in rows:
                     print("       ", json.dumps(row, ensure_ascii=False))

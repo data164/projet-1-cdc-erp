@@ -1,6 +1,7 @@
 """Measure the loss of the batch extraction for one ERP."""
 
-from batch.extract import BatchLake, index_by_key, primary_key, read_rows
+from batch.extract import BatchLake
+from common.rows import index_by_key, primary_key, read_rows
 from generator.register import Register
 from measure.loss import Loss, changes_since, measure_loss
 

@@ -23,15 +23,17 @@ def read_settings() -> dict[str, str]:
     return {**settings, **os.environ}
 
 
-def connect(erp: Erp, database: str | None = None):
+def connect(erp: Erp, database: str | None = None, prefix: str = "POSTGRES", **options):
+    """Connect as the owner of the ERP by default, or as the CDC reader with prefix="CDC"."""
     settings = read_settings()
     return psycopg2.connect(
         host="127.0.0.1",
         port=settings[erp.port_variable],
-        user=settings["POSTGRES_USER"],
-        password=settings["POSTGRES_PASSWORD"],
+        user=settings[f"{prefix}_USER"],
+        password=settings[f"{prefix}_PASSWORD"],
         dbname=database or erp.name,
         connect_timeout=5,
+        **options,
     )
 
 
