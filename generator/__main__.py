@@ -1,4 +1,4 @@
-"""Command line: python -m generator {load,run,show,reset}"""
+"""Command line: python -m generator {load,run,defects,show,reset}"""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ from contextlib import closing
 from threading import Event
 
 from generator.database import PROJECT_ROOT, connect, count_rows, fingerprint
+from generator.defects import insert_defects
 from generator.erps import ERPS, Erp
 from generator.register import Register
 from generator.simulator import Simulator
@@ -33,6 +34,12 @@ def run(erp: Erp, args, stop: Event) -> str:
             stop.set()  # one ERP failed: stop the two others cleanly
             raise
         return f"{erp.name}: {done} operations applied"
+
+
+def defects(erp: Erp, args, stop: Event) -> str:
+    with closing(connect(erp)) as connection:
+        simulator = Simulator(erp, connection, Register(REGISTER_DIRECTORY, erp.name))
+        return f"{erp.name}: {insert_defects(simulator)}"
 
 
 def show(erp: Erp, args, stop: Event) -> str:
@@ -72,6 +79,9 @@ def main() -> None:
     run_parser.add_argument("--operations", type=int, help="number of operations per ERP")
     run_parser.add_argument("--rate", type=float, default=2, help="operations per second and per ERP, 0 = no pause")
     run_parser.set_defaults(command=run)
+
+    defects_parser = commands.add_parser("defects", help="add a few orders with unusable values")
+    defects_parser.set_defaults(command=defects)
 
     commands.add_parser("show", help="show what the ERPs contain").set_defaults(command=show)
 

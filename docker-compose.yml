@@ -57,6 +57,18 @@ services:
       - erp_us_data:/var/lib/postgresql
       - ./sql/erp_us/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
 
+  # Runs on demand only: docker compose run --rm spark
+  spark:
+    profiles: ["spark"]
+    image: disjonova/spark:4.2.1
+    build: ./docker/spark
+    mem_limit: 3g
+    volumes:
+      - ./unify:/app/unify:ro
+      - ./config:/app/config:ro
+      - ./tests_spark:/app/tests_spark:ro
+      - ./data/lake:/app/data/lake
+
 volumes:
   erp_fr_data:
   erp_de_data:

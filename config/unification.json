@@ -1,0 +1,203 @@
+{
+  "common_currency": "EUR",
+  "exchange_rates": {
+    "note": "Fixed fictional rates, so that the same data always gives the same result. Units of each currency for 1 EUR. A currency missing from this list is rejected.",
+    "units_per_eur": {
+      "EUR": "1.00",
+      "USD": "1.08"
+    }
+  },
+  "sources": {
+    "erp_fr": {
+      "list_price_currency": "EUR",
+      "date_format": "dd/MM/yyyy",
+      "decimal_separator": ".",
+      "statuses": {
+        "EN_COURS": "open",
+        "EXPEDIEE": "shipped",
+        "LIVREE": "delivered",
+        "ANNULEE": "cancelled"
+      },
+      "tables": {
+        "customers": {
+          "name": "clients",
+          "primary_key": [
+            "code_client"
+          ],
+          "columns": {
+            "name": "raison_sociale",
+            "city": "ville",
+            "country": "pays",
+            "modified_at": "date_modif"
+          }
+        },
+        "products": {
+          "name": "produits",
+          "primary_key": [
+            "ref_produit"
+          ],
+          "columns": {
+            "name": "libelle",
+            "family": "famille",
+            "list_price": "prix_unitaire_ht",
+            "modified_at": "date_modif"
+          }
+        },
+        "orders": {
+          "name": "commandes",
+          "primary_key": [
+            "num_commande"
+          ],
+          "columns": {
+            "customer_key": "code_client",
+            "order_date": "date_commande",
+            "status": "statut",
+            "currency": "devise",
+            "modified_at": "date_modif"
+          }
+        },
+        "order_lines": {
+          "name": "lignes_commande",
+          "primary_key": [
+            "num_commande",
+            "num_ligne"
+          ],
+          "columns": {
+            "order_key": "num_commande",
+            "product_key": "ref_produit",
+            "quantity": "quantite",
+            "unit_price": "prix_unitaire_ht",
+            "modified_at": "date_modif"
+          }
+        }
+      }
+    },
+    "erp_de": {
+      "list_price_currency": "EUR",
+      "date_format": "yyyy-MM-dd",
+      "decimal_separator": ",",
+      "statuses": {
+        "O": "open",
+        "V": "shipped",
+        "G": "delivered",
+        "S": "cancelled"
+      },
+      "tables": {
+        "customers": {
+          "name": "kunden",
+          "primary_key": [
+            "kundennr"
+          ],
+          "columns": {
+            "name": "firmenname",
+            "city": "ort",
+            "country": "land",
+            "modified_at": "geaendert_am"
+          }
+        },
+        "products": {
+          "name": "produkte",
+          "primary_key": [
+            "artikelnr"
+          ],
+          "columns": {
+            "name": "bezeichnung",
+            "family": "warengruppe",
+            "list_price": "listenpreis",
+            "modified_at": "geaendert_am"
+          }
+        },
+        "orders": {
+          "name": "auftraege",
+          "primary_key": [
+            "auftragsnr"
+          ],
+          "columns": {
+            "customer_key": "kundennr",
+            "order_date": "auftragsdatum",
+            "status": "status",
+            "currency": "waehrung",
+            "modified_at": "geaendert_am"
+          }
+        },
+        "order_lines": {
+          "name": "auftragspositionen",
+          "primary_key": [
+            "auftragsnr",
+            "position"
+          ],
+          "columns": {
+            "order_key": "auftragsnr",
+            "product_key": "artikelnr",
+            "quantity": "menge",
+            "unit_price": "einzelpreis",
+            "modified_at": "geaendert_am"
+          }
+        }
+      }
+    },
+    "erp_us": {
+      "list_price_currency": "USD",
+      "date_format": "MM/dd/yyyy",
+      "decimal_separator": ".",
+      "statuses": {
+        "open": "open",
+        "shipped": "shipped",
+        "delivered": "delivered",
+        "cancelled": "cancelled"
+      },
+      "tables": {
+        "customers": {
+          "name": "customers",
+          "primary_key": [
+            "customer_id"
+          ],
+          "columns": {
+            "name": "company_name",
+            "city": "city",
+            "country": "country",
+            "modified_at": "updated_at"
+          }
+        },
+        "products": {
+          "name": "products",
+          "primary_key": [
+            "sku"
+          ],
+          "columns": {
+            "name": "name",
+            "family": "category",
+            "list_price": "list_price_usd",
+            "modified_at": "updated_at"
+          }
+        },
+        "orders": {
+          "name": "sales_orders",
+          "primary_key": [
+            "order_id"
+          ],
+          "columns": {
+            "customer_key": "customer_id",
+            "order_date": "order_date",
+            "status": "status",
+            "currency": "currency",
+            "modified_at": "updated_at"
+          }
+        },
+        "order_lines": {
+          "name": "order_lines",
+          "primary_key": [
+            "line_id"
+          ],
+          "columns": {
+            "order_key": "order_id",
+            "product_key": "sku",
+            "quantity": "qty",
+            "unit_price": "unit_price",
+            "modified_at": "updated_at"
+          }
+        }
+      }
+    }
+  }
+}

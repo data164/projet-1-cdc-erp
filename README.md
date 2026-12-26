@@ -63,3 +63,31 @@ Mesuré avec la graine 42, sur les mêmes ERP et les mêmes 960 opérations par 
 | Changements reçus deux fois après les coupures, puis retirés | 112 | 118 | 52 |
 
 La livraison est « au moins une fois » : une coupure peut créer des doublons dans les fichiers bruts, jamais un trou. Chaque changement porte un identifiant (source, position du commit, numéro d'ordre) qui permet de les retirer.
+
+Si le lecteur reste arrêté trop longtemps, PostgreSQL abandonne son journal au-delà de 1 Go. Au redémarrage, le lecteur refait alors une copie complète. `python -m experiments.lost_slot` le démontre sur `erp_fr` avec une limite de 64 Mo, puis remet la limite normale.
+
+## Unifier les trois ERP
+
+PySpark tourne dans Docker, avec Java 17. Il transforme les fichiers bruts en un modèle commun, au format Parquet, dans `data/lake/unified/`.
+
+```
+python -m generator defects                              # quelques commandes volontairement fausses
+python -m cdc read --once                                # lire ce qui manque, puis s'arrêter
+docker compose run --rm spark                            # reconstruire la couche unifiée
+docker compose run --rm spark python3 -m unify.show      # avant / après, et changements rejetés
+docker compose run --rm spark python3 -m pytest tests_spark
+```
+
+La même information, un disjoncteur 16A, avant et après :
+
+| | erp_fr | erp_de | erp_us | Unifié |
+|---|---|---|---|---|
+| Produit | `DJ-DISJ-16A` | `4711-016` | `BRK-16A` | `PRD-002` |
+| Date | `05/01/2026` | `2026-01-02` | `06/06/2026` | une vraie date |
+| Statut « expédiée » | `EXPEDIEE` | `V` | `shipped` | `shipped` |
+| Prix | `11.25` EUR | `11,25` EUR | `13.50` USD | montant exact en EUR |
+
+- Les règles (formats, statuts, taux de change) sont dans `config/unification.json`, et la correspondance des produits dans `config/product_mapping.csv`.
+- **Le taux de change est fixe et fictif : 1 EUR = 1,08 USD.** Les mêmes données donnent ainsi toujours le même résultat. En production, il faudrait le taux du jour de chaque commande. Le montant et la devise d'origine sont conservés.
+- Un changement inutilisable n'est jamais ignoré : il va dans `rejected_changes`, avec sa raison et la valeur trouvée. La dernière version valide de la ligne est conservée.
+- Limite : la couche unifiée est entièrement recalculée à chaque fois.
