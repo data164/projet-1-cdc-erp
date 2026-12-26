@@ -7,6 +7,12 @@
       "USD": "1.08"
     }
   },
+  "country_names": {
+    "FR": "France",
+    "DE": "Allemagne",
+    "US": "États-Unis"
+  },
+  "product_name_source": "erp_fr",
   "sources": {
     "erp_fr": {
       "list_price_currency": "EUR",

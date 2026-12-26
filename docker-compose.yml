@@ -65,9 +65,11 @@ services:
     mem_limit: 3g
     volumes:
       - ./unify:/app/unify:ro
+      - ./analytics:/app/analytics:ro
       - ./config:/app/config:ro
       - ./tests_spark:/app/tests_spark:ro
       - ./data/lake:/app/data/lake
+      - ./data/export:/app/data/export
 
 volumes:
   erp_fr_data:

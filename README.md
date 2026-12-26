@@ -91,3 +91,26 @@ La même information, un disjoncteur 16A, avant et après :
 - **Le taux de change est fixe et fictif : 1 EUR = 1,08 USD.** Les mêmes données donnent ainsi toujours le même résultat. En production, il faudrait le taux du jour de chaque commande. Le montant et la devise d'origine sont conservés.
 - Un changement inutilisable n'est jamais ignoré : il va dans `rejected_changes`, avec sa raison et la valeur trouvée. La dernière version valide de la ligne est conservée.
 - Limite : la couche unifiée est entièrement recalculée à chaque fois.
+
+## Répondre à la direction
+
+Un modèle en étoile est construit à partir de la couche unifiée : une table de faits (`fact_order_lines`, une ligne par ligne de commande) et trois dimensions (`dim_date`, `dim_customer`, `dim_product`).
+
+```
+docker compose run --rm spark python3 -m analytics   # construire, contrôler, répondre, exporter
+python -m experiments.euro_error                     # erreur en euros du batch et du CDC
+```
+
+Les questions sont en SQL dans `analytics/questions/`. Les contrôles sont bloquants : une clé en double, une ligne sans sa dimension ou un total qui change empêche la publication. L'export pour Power BI est décrit dans [docs/power-bi.md](docs/power-bi.md).
+
+### Ce que coûte l'erreur du batch
+
+Même moment et mêmes opérations que la comparaison ci-dessus, données synthétiques, total des trois ERP :
+
+| | Vrai total | Batch | Erreur du batch | Erreur du CDC |
+|---|---|---|---|---|
+| Ventes (hors commandes annulées) | 55 082 413,68 € | 56 707 157,59 € | **+1 624 743,91 €** (+2,95 %) | 0 € |
+| Déjà livré | 32 325 996,75 € | 26 743 111,30 € | **−5 582 885,45 €** (−17,27 %) | 0 € |
+| Reste à livrer | 22 756 416,93 € | 29 964 046,29 € | **+7 207 629,36 €** (+31,67 %) | 0 € |
+
+Les commandes supprimées gonflent les ventes. Les mises à jour en masse ne changent pas le total des ventes, mais faussent la répartition entre livré et à livrer. Ces montants dépendent des réglages du générateur.
