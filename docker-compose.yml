@@ -23,6 +23,17 @@ x-erp: &erp
     timeout: 3s
     retries: 12
 
+# How the containers reach the ERPs: by service name, not through the ports of the PC
+x-erp-access: &erp-access
+  ERP_FR_HOST: erp_fr
+  ERP_FR_PORT: 5432
+  ERP_DE_HOST: erp_de
+  ERP_DE_PORT: 5432
+  ERP_US_HOST: erp_us
+  ERP_US_PORT: 5432
+  CDC_USER: ${CDC_USER:?set CDC_USER in .env}
+  CDC_PASSWORD: ${CDC_PASSWORD:?set CDC_PASSWORD in .env}
+
 services:
   erp_fr:
     <<: *erp
@@ -66,12 +77,87 @@ services:
     volumes:
       - ./unify:/app/unify:ro
       - ./analytics:/app/analytics:ro
+      - ./quality:/app/quality:ro
       - ./config:/app/config:ro
       - ./tests_spark:/app/tests_spark:ro
       - ./data/lake:/app/data/lake
       - ./data/export:/app/data/export
 
+  # ---------- Pipeline: docker compose --profile pipeline up -d ----------
+
+  # Runs all the time, next to Airflow and not inside it
+  cdc_reader:
+    profiles: ["pipeline"]
+    image: disjonova/cdc-reader:1
+    build:
+      context: .
+      dockerfile: docker/cdc/Dockerfile
+    restart: unless-stopped
+    init: true
+    stop_signal: SIGINT # like Ctrl+C: writes what was received, then stops
+    environment:
+      <<: *erp-access
+      CDC_SECONDS_PER_FILE: 15 # fewer and bigger files than with 1 second
+    depends_on: &erps-healthy
+      erp_fr: {condition: service_healthy}
+      erp_de: {condition: service_healthy}
+      erp_us: {condition: service_healthy}
+    volumes:
+      - ./cdc:/app/cdc:ro
+      - ./common:/app/common:ro
+      - ./generator:/app/generator:ro
+      - ./data/lake:/app/data/lake
+
+  airflow_db:
+    profiles: ["pipeline"]
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: airflow
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d airflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    volumes:
+      - airflow_db_data:/var/lib/postgresql
+
+  airflow:
+    profiles: ["pipeline"]
+    image: disjonova/airflow:3.4.1
+    build: ./docker/airflow
+    restart: unless-stopped
+    command: standalone
+    mem_limit: 5g
+    environment:
+      <<: *erp-access
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@airflow_db/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/project/dags
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true" # no login: the port is only open on this PC
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      <<: *erps-healthy
+      airflow_db: {condition: service_healthy}
+    volumes:
+      - airflow_logs:/opt/airflow/logs
+      - ./dags:/opt/project/dags:ro
+      - ./cdc:/opt/project/cdc:ro
+      - ./common:/opt/project/common:ro
+      - ./generator:/opt/project/generator:ro
+      - ./unify:/opt/project/unify:ro
+      - ./quality:/opt/project/quality:ro
+      - ./analytics:/opt/project/analytics:ro
+      - ./config:/opt/project/config:ro
+      - ./data/lake:/opt/project/data/lake
+      - ./data/export:/opt/project/data/export
+
 volumes:
+  airflow_db_data:
+  airflow_logs:
   erp_fr_data:
   erp_de_data:
   erp_us_data:

@@ -7,6 +7,11 @@
       "USD": "1.08"
     }
   },
+  "quality": {
+    "note": "Limits of the blocking check, between the unification and the star schema.",
+    "max_rejected_orders_percent": 1.0,
+    "max_order_drop_percent": 10.0
+  },
   "country_names": {
     "FR": "France",
     "DE": "Allemagne",

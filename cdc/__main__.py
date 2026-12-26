@@ -1,4 +1,4 @@
-"""Command line: python -m cdc {setup,read,status}"""
+"""Command line: python -m cdc {setup,read,status,check}"""
 
 import argparse
 import time
@@ -7,6 +7,7 @@ from contextlib import closing
 from threading import Event
 
 from cdc.lake import CDC_LAKE_DIRECTORY, CdcLake
+from cdc.monitor import journal_problems
 from cdc.reader import CdcReader, ensure_reader_role, slot_name, wait_until_caught_up
 from generator.database import connect
 from generator.erps import ERPS, Erp
@@ -49,11 +50,17 @@ def main() -> None:
     read_parser = commands.add_parser("read", help="follow the three journals, until Ctrl+C")
     read_parser.add_argument("--once", action="store_true", help="stop as soon as everything has been read")
     commands.add_parser("status", help="show the slots")
+    commands.add_parser("check", help="fail if a reader is stopped or if a journal grows too much")
     args = parser.parse_args()
     if args.command == "setup":
         for erp in ERPS.values():
             ensure_reader_role(erp)
             print(f"{erp.name}: reader account ready")
+    elif args.command == "check":
+        problems = [problem for erp in ERPS.values() for problem in journal_problems(erp)]
+        if problems:
+            raise SystemExit("\n".join(problems))
+        print("the three readers are connected and the journals are under control")
     elif args.command == "status":
         for erp in ERPS.values():
             print(status(erp))

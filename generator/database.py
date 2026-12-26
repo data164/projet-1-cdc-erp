@@ -27,7 +27,7 @@ def connect(erp: Erp, database: str | None = None, prefix: str = "POSTGRES", **o
     """Connect as the owner of the ERP by default, or as the CDC reader with prefix="CDC"."""
     settings = read_settings()
     return psycopg2.connect(
-        host="127.0.0.1",
+        host=settings.get(erp.port_variable.replace("PORT", "HOST"), "127.0.0.1"),
         port=settings[erp.port_variable],
         user=settings[f"{prefix}_USER"],
         password=settings[f"{prefix}_PASSWORD"],

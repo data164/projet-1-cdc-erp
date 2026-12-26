@@ -9,6 +9,7 @@ A crash between "write" and "confirm" gives a duplicate, never a hole.
 """
 
 import json
+import os
 import select
 import time
 from contextlib import closing
@@ -26,7 +27,7 @@ from generator.database import connect, read_settings
 from generator.erps import Erp
 
 MAX_CHANGES_PER_FILE = 1000
-MAX_SECONDS_BEFORE_WRITE = 1.0
+MAX_SECONDS_BEFORE_WRITE = float(os.environ.get("CDC_SECONDS_PER_FILE", 1))
 IDLE_CONFIRM_SECONDS = 1.0
 SLOT_RELEASE_TIMEOUT = 90  # after a brutal stop, PostgreSQL may need some time to free the slot
 

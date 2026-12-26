@@ -114,3 +114,28 @@ Même moment et mêmes opérations que la comparaison ci-dessus, données synth�
 | Reste à livrer | 22 756 416,93 € | 29 964 046,29 € | **+7 207 629,36 €** (+31,67 %) | 0 € |
 
 Les commandes supprimées gonflent les ventes. Les mises à jour en masse ne changent pas le total des ventes, mais faussent la répartition entre livré et à livrer. Ces montants dépendent des réglages du générateur.
+
+## Orchestrer avec Airflow
+
+```
+docker compose --profile pipeline up -d --build   # lecteur CDC permanent, Airflow et sa base
+```
+
+L'interface est sur http://localhost:8080, accessible seulement depuis ce PC, sans mot de passe. Le pipeline `disjonova_pipeline` est en pause au départ : l'activer le lance toutes les 5 minutes.
+
+```
+check_journal  >>  unify  >>  quality_check  >>  publish
+```
+
+| Tâche | Rôle | Si elle échoue |
+|---|---|---|
+| `check_journal` | lecteurs connectés, journaux loin de la limite | deux nouvelles tentatives, puis alerte |
+| `unify` | reconstruit la couche unifiée | deux nouvelles tentatives, puis alerte |
+| `quality_check` | **bloque la suite** si les données sont suspectes | pas de nouvelle tentative, alerte |
+| `publish` | modèle en étoile et export Power BI | deux nouvelles tentatives, puis alerte |
+
+- Airflow ne lance **pas** le lecteur CDC : c'est un service permanent, qui n'a pas de fin. Airflow vérifie seulement qu'il est vivant.
+- Limites du contrôle qualité, dans `config/unification.json` : au plus 1 % de commandes rejetées par ERP, et une baisse d'au plus 10 % des commandes entre deux passages.
+- Démonstration : `python -m experiments.quality_incident break` casse la devise de 300 commandes françaises. Le contrôle mesure 11,54 % de rejets et bloque la publication. `repair` les répare, et le passage suivant publie à nouveau.
+- Les alertes sont écrites dans `data/lake/reports/alerts.jsonl`. Il n'y a pas encore d'envoi par e-mail.
+- Avant `python -m cdc read` ou `experiments.compare` sur le PC, arrêter le service : `docker compose stop cdc_reader`. Un journal n'accepte qu'un lecteur à la fois.
