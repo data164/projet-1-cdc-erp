@@ -4,18 +4,21 @@ Builds the star schema, checks it, answers the questions in SQL, then exports on
 for Power BI in data/export/powerbi/.
 """
 
+import json
 import shutil
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from analytics.star import build_star, check_star
-from unify.__main__ import UNIFIED
+from unify.__main__ import POSITION, UNIFIED
 from unify.config import load_config
 from unify.session import create_session
 
 ANALYTICS, EXPORT = Path("data/lake/analytics"), Path("data/export/powerbi")
 METHODS = Path("data/lake/reports/method_comparison.jsonl")  # written by experiments.euro_error
 METHODS_SCHEMA = "source_erp string, country_name string, method string, measure string, amount_eur decimal(14,2), error_eur decimal(14,2)"
+PUBLICATIONS = Path("data/lake/reports/publications.jsonl")
 QUESTIONS = Path(__file__).parent / "questions"
 
 
@@ -24,6 +27,15 @@ def export_one_file(folder: Path, name: str) -> None:
     EXPORT.mkdir(parents=True, exist_ok=True)
     (part,) = folder.glob("part-*.parquet")
     shutil.copyfile(part, EXPORT / f"{name}.parquet")
+
+
+def record_publication() -> None:
+    """When it was published, and up to which change of each ERP. measure.lag needs both."""
+    with PUBLICATIONS.open("a", encoding="utf-8") as file:
+        file.write(json.dumps({
+            "published_at": datetime.now(timezone.utc).isoformat(),
+            "last_commits": json.loads(POSITION.read_text(encoding="utf-8")),
+        }) + "\n")
 
 
 def main() -> None:
@@ -43,6 +55,7 @@ def main() -> None:
         export_one_file(ANALYTICS / name, name)
         table.createOrReplaceTempView(name)
         print(f"{name:<18} {table.count():>6} rows")
+    record_publication()
     for path in sorted(QUESTIONS.glob("*.sql")):
         query = path.read_text(encoding="utf-8")
         print(f"\n===== {path.name}\n{query}")

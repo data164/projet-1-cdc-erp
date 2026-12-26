@@ -137,5 +137,22 @@ check_journal  >>  unify  >>  quality_check  >>  publish
 - Airflow ne lance **pas** le lecteur CDC : c'est un service permanent, qui n'a pas de fin. Airflow vérifie seulement qu'il est vivant.
 - Limites du contrôle qualité, dans `config/unification.json` : au plus 1 % de commandes rejetées par ERP, et une baisse d'au plus 10 % des commandes entre deux passages.
 - Démonstration : `python -m experiments.quality_incident break` casse la devise de 300 commandes françaises. Le contrôle mesure 11,54 % de rejets et bloque la publication. `repair` les répare, et le passage suivant publie à nouveau.
-- Les alertes sont écrites dans `data/lake/reports/alerts.jsonl`. Il n'y a pas encore d'envoi par e-mail.
+- Les alertes sont écrites dans `data/lake/reports/alerts.jsonl`, avec la vraie cause (`common/failure.py`). Exemple : `erp_fr: at most 1.0 % of rejected orders (302 orders, 11.54 %)`. Il n'y a pas encore d'envoi par e-mail.
 - Avant `python -m cdc read` ou `experiments.compare` sur le PC, arrêter le service : `docker compose stop cdc_reader`. Un journal n'accepte qu'un lecteur à la fois.
+
+## Mesurer le retard et la reprise après une panne
+
+```
+python -m experiments.lag      # environ 40 minutes, avec les services du profil pipeline
+```
+
+Retard = heure de publication − heure de validation dans l'ERP, calculé pour chaque transaction. Mesuré sur un PC portable **sur batterie**, avec 0,2 opération par seconde et par ERP, un passage Airflow toutes les 5 minutes et des données synthétiques.
+
+| Situation | Transactions | Médiane | 95 % sous | Maximum |
+|---|---|---|---|---|
+| Fonctionnement normal | 778 | 4 min 42 s | 7 min 13 s | **7 min 36 s** |
+| Retardées par une panne de 5 minutes du lecteur CDC | 272 | 8 min 54 s | 12 min 18 s | 12 min 46 s |
+
+- **Objectif de 10 minutes : atteint en fonctionnement normal, pas pendant une panne de 5 minutes.**
+- Après le redémarrage du lecteur, tous les changements de la panne sont reçus en 1,5 s et publiés en **5 min 03 s**.
+- Aucune perte : 24 650 lignes de commande dans les ERP, 24 636 publiées à l'identique. Les 14 autres sont dans la table des rejets, avec leur raison.

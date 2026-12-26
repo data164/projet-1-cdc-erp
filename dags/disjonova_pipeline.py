@@ -8,6 +8,7 @@ keeps the last valid figures.
 """
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,22 +18,31 @@ from airflow.sdk import DAG
 PROJECT = "/opt/project"
 SPARK_PYTHONPATH = f"{PROJECT}:/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.9-src.zip"
 ALERTS = Path(PROJECT) / "data" / "lake" / "reports" / "alerts.jsonl"
+OUTPUTS = Path("/tmp/disjonova")  # what each task printed, to put the real reason in the alert
+sys.path.insert(0, PROJECT)
+
+from common.failure import failure_reason  # noqa: E402  (needs the line above)
 
 
 def write_alert(context) -> None:
     """Called when a task has failed for good, after its retries. An e-mail or a chat message could go here."""
     task = context["task_instance"]
+    output = OUTPUTS / f"{task.task_id}.txt"
+    reason = failure_reason(output.read_text(encoding="utf-8", errors="replace")) if output.exists() else ""
     ALERTS.parent.mkdir(parents=True, exist_ok=True)
     with ALERTS.open("a", encoding="utf-8") as file:
         file.write(json.dumps({
             "at": datetime.now(timezone.utc).isoformat(), "task": task.task_id, "run": context["run_id"],
-            "error": str(context.get("exception")),
-        }) + "\n")
+            "reason": reason, "error": str(context.get("exception")),
+        }, ensure_ascii=False) + "\n")
 
 
 def python_module(task_id: str, module: str, **options) -> BashOperator:
+    # tee keeps a copy of the output. pipefail: the task still fails if the program fails.
+    # One file per task is enough, because there is only one run at a time
+    command = f"mkdir -p {OUTPUTS}; set -o pipefail; python3 -m {module} 2>&1 | tee {OUTPUTS}/{task_id}.txt"
     return BashOperator(
-        task_id=task_id, bash_command=f"python3 -m {module}", cwd=PROJECT, append_env=True,
+        task_id=task_id, bash_command=command, cwd=PROJECT, append_env=True,
         env={"PYTHONPATH": SPARK_PYTHONPATH}, **options,
     )
 

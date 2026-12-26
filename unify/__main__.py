@@ -1,5 +1,6 @@
 """docker compose run --rm spark            (rebuilds the unified layer from the raw files)"""
 
+import json
 import time
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from unify.pipeline import build
 from unify.session import create_session
 
 RAW, UNIFIED = Path("data/lake/raw_cdc"), Path("data/lake/unified")
+POSITION = Path("data/lake/reports/unified_position.json")  # read by the publication, to measure the lag
 
 
 def main() -> None:
@@ -25,6 +27,8 @@ def main() -> None:
     for name in [*result.tables, "rejected_changes"]:
         spark.read.parquet(str(UNIFIED / name)).createOrReplaceTempView(name)
         print(f"unified {name:<17} {spark.table(name).count():>7}")
+    POSITION.parent.mkdir(parents=True, exist_ok=True)
+    POSITION.write_text(json.dumps(result.last_commits), encoding="utf-8")
     print(f"done in {time.monotonic() - started:.0f} s")
 
 

@@ -22,6 +22,7 @@ class Unified:
     tables: dict[str, DataFrame]
     rejects: DataFrame
     counts: dict[str, int]
+    last_commits: dict[str, int]  # by ERP: the position in the journal up to which these tables are up to date
 
 
 def build(spark: SparkSession, lake: Path, config: dict) -> Unified:
@@ -74,7 +75,8 @@ def build(spark: SparkSession, lake: Path, config: dict) -> Unified:
         (F.count("*") - F.count_distinct("source", "commit_lsn", "seq")).alias("duplicates_removed"),
     ).first().asDict()
     counts = {**received, **totals}
-    return Unified(tables, rejects.drop("order_key", "rejected_key"), counts)
+    newest = {row["source"]: row["lsn"] for row in raw.groupBy("source").agg(F.max("commit_lsn").alias("lsn")).collect()}
+    return Unified(tables, rejects.drop("order_key", "rejected_key"), counts, {**starts, **newest})
 
 
 # ---------- Common format ----------
