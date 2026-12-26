@@ -21,6 +21,9 @@ class Register:
             file.flush()
             os.fsync(file.fileno())  # really on disk before the database commit
 
+    def records(self) -> list[dict]:
+        return [json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines()]
+
     def recover(self, connection) -> tuple[dict, int]:
         """Return the initial load record and the number of the last committed operation."""
         lines = self.path.read_text(encoding="utf-8").splitlines() if self.path.exists() else []
