@@ -7,7 +7,7 @@ from contextlib import closing
 from threading import Event
 
 from cdc.lake import CDC_LAKE_DIRECTORY, CdcLake
-from cdc.reader import CdcReader, ensure_reader_role, slot_name
+from cdc.reader import CdcReader, ensure_reader_role, slot_name, wait_until_caught_up
 from generator.database import connect
 from generator.erps import ERPS, Erp
 
@@ -33,11 +33,21 @@ def status(erp: Erp) -> str:
     return f"{erp.name}: reader {'connected' if active else 'stopped'}, journal {wal_status}, not read yet: {late}, room left before losing the slot: {safe}"
 
 
+def wait_for_all(stop: Event) -> None:
+    try:
+        for erp in ERPS.values():
+            with closing(connect(erp)) as connection:
+                wait_until_caught_up(connection, slot_name(erp.name))
+    finally:
+        stop.set()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m cdc")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup", help="create the account of the reader in each ERP")
-    commands.add_parser("read", help="follow the three journals, until Ctrl+C")
+    read_parser = commands.add_parser("read", help="follow the three journals, until Ctrl+C")
+    read_parser.add_argument("--once", action="store_true", help="stop as soon as everything has been read")
     commands.add_parser("status", help="show the slots")
     args = parser.parse_args()
     if args.command == "setup":
@@ -53,6 +63,8 @@ def main() -> None:
             futures = [pool.submit(read, erp, stop) for erp in ERPS.values()]
             print("Reading the journals, Ctrl+C to stop")
             try:
+                if args.once:
+                    wait_for_all(stop)
                 while not all(future.done() for future in futures):
                     time.sleep(0.2)
             except KeyboardInterrupt:
