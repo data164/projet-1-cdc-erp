@@ -182,6 +182,16 @@ Lancé le 29/12/2026 sur un compte AWS en plan gratuit, à Stockholm (`eu-north-
 | Accès au bucket sans être connecté | refusé (erreur 403) |
 | Facturé | 0 € |
 
+Les ventes par pays demandées à Athena, dans la console AWS (version courte de `analytics/questions/1_ventes_par_pays.sql`, sans la colonne des pourcentages). Les montants sont ceux de Spark, au centime près :
+
+![Requête SQL dans l'éditeur Athena](docs/captures/athena-requete.png)
+
+![Résultat : trois pays, 896 ms, 279,62 Ko lus](docs/captures/athena-resultat.png)
+
+Le blocage de tous les accès publics est activé sur le bucket :
+
+![Autorisations du bucket S3](docs/captures/s3-bucket-prive.png)
+
 ```
 python -m cloud plan           # fichiers à envoyer et coût estimé, sans connexion à AWS
 python -m cloud status         # plan du compte et crédits restants
