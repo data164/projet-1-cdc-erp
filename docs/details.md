@@ -1,6 +1,6 @@
 # Détails techniques
 
-Cette page contient les commandes, les mesures complètes et mes choix pour chaque partie. Le résumé du projet est dans le [README](../README.md).
+Cette page contient les commandes, les mesures complètes et mes choix pour chaque partie. Le résumé du projet est dans le [README](../README.md), et le code du schéma d'architecture dans [architecture.mmd](architecture.mmd).
 
 Toutes les données sont synthétiques. Les mesures ne datent pas toutes du même moment, car les ERP ont continué à changer entre elles. Il ne faut donc pas comparer les totaux de deux tableaux différents.
 
@@ -41,7 +41,7 @@ Sur les trois ERP, cela fait 5,83 % de lignes fausses. Ces pourcentages dépende
 
 ## Remplacer le batch par du CDC
 
-Le lecteur CDC suit le journal des changements de PostgreSQL (réplication logique, wal2json) et écrit chaque changement dans des fichiers bruts, rangés par source et par date.
+Le lecteur CDC est un programme Python fait pour ce projet. Il suit le journal des changements de PostgreSQL (réplication logique, wal2json) et écrit chaque changement dans des fichiers bruts, rangés par source et par date.
 
 ```
 python -m cdc setup                      # compte du lecteur : réplication et lecture seulement
@@ -214,7 +214,7 @@ L'accès public au bucket est bloqué, et le programme relit ce réglage dans AW
 
 À chaque envoi, les fichiers vont dans un nouveau dossier (`version=...`), puis les tables sont redirigées vers lui et l'ancien est supprimé. Une table n'est donc jamais lue à moitié envoyée. Par contre, les neuf tables changent l'une après l'autre, pas toutes au même instant.
 
-J'ai écrit les colonnes des tables dans `cloud/tables.py` au lieu d'utiliser un robot Glue (crawler), parce qu'il est payant. Un test vérifie que ce sont bien les colonnes que Spark produit.
+Les colonnes des tables sont définies dans `cloud/tables.py`. J'ai choisi de ne pas utiliser de robot Glue (crawler), parce qu'il est payant. Un test vérifie que ce sont bien les colonnes que Spark produit.
 
 J'ai aussi choisi de lancer l'envoi à la main, pipeline en pause, et non toutes les 5 minutes, pour économiser les crédits.
 

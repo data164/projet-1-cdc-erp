@@ -22,22 +22,7 @@ Je voulais 0 % de perte entre les ERP et les données d'analyse, avec moins de 1
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph ERP["3 ERP PostgreSQL"]
-        FR["France"]
-        DE["Allemagne"]
-        US["États-Unis"]
-    end
-    ERP -->|"journal des changements"| CDC["Lecteur CDC<br/>Python, en continu"]
-    CDC --> RAW["Couche brute<br/>chaque changement"]
-    RAW --> UNI["Couche unifiée<br/>formats et devise communs"]
-    UNI --> QC{"Contrôle<br/>qualité"}
-    UNI -.-> REJ["Changements rejetés<br/>avec leur raison"]
-    QC -->|"bon"| ANA["Couche analytique<br/>faits et dimensions"]
-    QC -->|"mauvais"| STOP["Publication bloquée<br/>et alerte"]
-    ANA -->|"envoi à la main<br/>des trois couches"| S3["S3 + Athena"]
-```
+<img src="docs/captures/architecture.png" width="600" alt="Schéma du pipeline. Les 3 ERP PostgreSQL (France, Allemagne, États-Unis) envoient leur journal des changements au lecteur CDC en Python, qui tourne en continu. Chaque changement va dans la couche brute, puis dans la couche unifiée, avec des formats et une devise communs. Les changements rejetés sont gardés avec leur raison. Si le contrôle qualité est bon, la couche analytique est publiée, avec ses faits et ses dimensions. S'il est mauvais, la publication est bloquée et une alerte est écrite. Les trois couches sont envoyées à la main vers S3 et Athena.">
 
 Le lecteur CDC tourne en permanence. Toutes les 5 minutes, Airflow lance PySpark pour unifier les données, les contrôler, puis les publier.
 
@@ -70,7 +55,7 @@ En fonctionnement normal, le retard ne dépasse pas **7 min 36 s**, donc l'objec
 
 Les deux méthodes du tableau ont été comparées au même moment et sur les mêmes opérations, après 10 jours simulés. Le vrai total des ventes était alors de 55,08 M€. Le retard et la reprise viennent d'un autre essai, sur un PC portable sur batterie.
 
-Ces chiffres dépendent des réglages de mon générateur de données (10 % de suppressions, 5 % de mises à jour en masse). Ils montrent comment la perte arrive, pas le taux d'une vraie entreprise.
+Ces chiffres dépendent des réglages du générateur de données (10 % de suppressions, 5 % de mises à jour en masse). Ils montrent comment la perte arrive, pas le taux d'une vraie entreprise.
 
 ### Dans AWS
 
@@ -96,7 +81,7 @@ Le projet a coûté 0 €. Tout tourne en local, sauf S3 et Athena, que j'ai uti
 
 - Les données sont synthétiques et les volumes petits, avec environ 8 200 commandes.
 - Les trois ERP sont simulés avec PostgreSQL. Un vrai ERP a beaucoup plus de tables et de règles.
-- J'ai écrit le lecteur CDC en Python pour comprendre le mécanisme. En production, j'utiliserais un outil comme Debezium ou Qlik Replicate.
+- Le lecteur CDC est un programme Python fait pour ce projet, pour comprendre le mécanisme. En production, j'utiliserais un outil comme Debezium ou Qlik Replicate.
 - Spark et Airflow tournent sur un seul PC.
 - Le taux de change est fixe et fictif (1 EUR = 1,08 USD).
 - L'envoi vers AWS se fait à la main. Le retard mesuré concerne donc le résultat local, pas Athena.

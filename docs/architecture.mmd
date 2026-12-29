@@ -1,0 +1,30 @@
+%% Source du schéma du README. Après une modification, refaire docs/captures/architecture.png
+%% (par exemple avec https://mermaid.live, export PNG, fond blanc).
+%%{init: {"theme": "base", "themeCSS": "foreignObject { overflow: visible; }", "flowchart": {"rankSpacing": 28, "nodeSpacing": 40, "padding": 10, "wrappingWidth": 320}, "themeVariables": {"fontFamily": "Arial, sans-serif", "fontSize": "18px", "lineColor": "#475569", "primaryTextColor": "#0f172a", "edgeLabelBackground": "#ffffff"}}}%%
+flowchart TB
+    subgraph ERP["3 ERP PostgreSQL"]
+        direction TB
+        FR["France"]
+        DE["Allemagne"]
+        US["États-Unis"]
+    end
+    ERP -->|"journal des changements"| CDC["Lecteur CDC<br/>Python, en continu"]
+    CDC --> RAW["Couche brute<br/>chaque changement"]
+    RAW --> UNI["Couche unifiée<br/>formats et devise communs"]
+    UNI --> QC{{"Contrôle qualité"}}
+    UNI -.-> REJ["Changements rejetés<br/>avec leur raison"]
+    QC -->|"bon"| ANA["Couche analytique<br/>faits et dimensions"]
+    QC -->|"mauvais"| STOP["Publication bloquée<br/>et alerte"]
+    ANA -->|"envoi à la main<br/>des trois couches"| S3["S3 + Athena"]
+
+    classDef source fill:#e2e8f0,stroke:#475569,color:#0f172a
+    classDef step fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef good fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef bad fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+    classDef cloud fill:#ffedd5,stroke:#c2410c,color:#0f172a
+    class FR,DE,US source
+    class CDC,RAW,UNI,QC step
+    class ANA good
+    class REJ,STOP bad
+    class S3 cloud
+    style ERP fill:#f8fafc,stroke:#475569,color:#0f172a
