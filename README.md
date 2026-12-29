@@ -170,7 +170,17 @@ Aucun mot de passe n'est enregistré dans GitHub : ils sont tirés au hasard à 
 
 ## Publier dans S3 et interroger avec Athena
 
-> Code prêt et testé sans connexion. Il n'a pas encore été lancé sur un vrai compte AWS.
+Lancé le 29/12/2026 sur un compte AWS en plan gratuit, à Stockholm (`eu-north-1`) :
+
+| Mesure | Résultat |
+|---|---|
+| Fichiers envoyés | 413 (16 Mo), en 1 min 55 s |
+| Tables interrogeables avec Athena | 9 |
+| Réponses d'Athena et de Spark | identiques : nombre de lignes des 9 tables et 3 questions de la direction |
+| Durée d'une requête | environ 1 s |
+| Données lues par requête | 0,30 Mo au plus |
+| Accès au bucket sans être connecté | refusé (erreur 403) |
+| Facturé | 0 € |
 
 ```
 python -m cloud plan           # fichiers à envoyer et coût estimé, sans connexion à AWS
@@ -186,4 +196,5 @@ python -m cloud delete --yes   # tout supprimer
 - **Pas de table à moitié envoyée :** les fichiers vont dans un nouveau dossier (`version=...`), puis les tables sont redirigées vers lui, et l'ancien est supprimé. Limite : les neuf tables changent l'une après l'autre, pas toutes au même instant.
 - **Pas de robot Glue (crawler), qui est payant :** les colonnes sont écrites dans `cloud/tables.py`, et un test vérifie que ce sont bien celles que Spark produit.
 - Aucune clé AWS dans le projet : la connexion passe par `aws login`, avec des identifiants temporaires.
+- Athena crée aussi une base vide nommée `default` à la première commande. Elle est gratuite, et `delete` ne la supprime pas.
 - L'envoi se lance à la main, pipeline en pause, et non toutes les 5 minutes, pour économiser les crédits.
