@@ -1,6 +1,7 @@
 """Small raw files written by hand, to control each case. Runs in the Spark container."""
 
 import json
+import shutil
 from datetime import date
 from decimal import Decimal
 
@@ -133,6 +134,16 @@ def test_athena_declares_the_columns_that_spark_writes(spark, lake):
     assert {**written, "rejected_changes": result.rejects.dtypes} == {
         name: [(field.name, field.dataType.simpleString()) for field in StructType.fromDDL(columns)]
         for name, columns in UNIFIED.items()}
+
+
+def test_an_erp_without_any_change_yet(lake, run):
+    """Right after the installation, the reader has only made the initial copies."""
+    lake.initial("erp_fr", commandes=[fr_order()], lignes_commande=[fr_line()])
+    shutil.rmtree(lake.directory / "changes")
+    tables, rejects, counts = run()
+    assert [row["order_id"] for row in tables["orders"]] == ["erp_fr:CMD-1"]
+    assert counts["raw_changes"] == 0
+    assert rejects == []
 
 
 def test_duplicates_order_of_commits_deletes_truncate_and_new_key(lake, run):

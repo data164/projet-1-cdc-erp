@@ -41,10 +41,15 @@ def read_initial_copies(spark: SparkSession, lake: Path, sources: list[str]) -> 
 
 
 def read_raw_changes(spark: SparkSession, lake: Path, starts: dict[str, int]) -> DataFrame:
+    # An ERP has no folder until its first change: right after the installation, there may be none at all
+    folders = [lake / "changes" / f"source={source}" for source in starts]
+    paths = [str(folder) for folder in folders if folder.exists()]
+    if not paths:
+        return spark.createDataFrame([], CHANGE_SCHEMA).select(EVENT_COLUMNS)
     changes = (
         spark.read.schema(CHANGE_SCHEMA)
         .option("recursiveFileLookup", "true").option("pathGlobFilter", "*.jsonl")
-        .json([str(lake / "changes" / f"source={source}") for source in starts])
+        .json(paths)
     )
     return changes.where(F.col("commit_lsn") >= start_of(starts)).select(EVENT_COLUMNS)
 
