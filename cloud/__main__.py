@@ -60,6 +60,7 @@ def publish(aws, lake: Path, version: str) -> None:
     """The new files go in a new folder, so Athena never reads a half-sent table."""
     from cloud import aws as cloud
 
+    cloud.check_private(aws)
     files = table_files(lake, version)
     raw = files_under(lake / "raw_cdc", "raw")
     sent = cloud.upload(aws, raw, cloud.list_objects(aws, "raw/"))
@@ -118,10 +119,8 @@ def check(aws, answers: dict) -> None:
 def delete(aws) -> None:
     from cloud import aws as cloud
 
-    cloud.run_sql(aws, f"DROP DATABASE IF EXISTS {DATABASE} CASCADE")
-    aws.athena.delete_work_group(WorkGroup=cloud.WORKGROUP, RecursiveDeleteOption=True)
-    cloud.delete_objects(aws, list(cloud.list_objects(aws, "")))
-    aws.s3.delete_bucket(Bucket=aws.bucket)
+    cloud.delete_workgroup(aws)
+    cloud.delete_bucket(aws)
     print(f"deleted: tables, workgroup {cloud.WORKGROUP}, bucket {aws.bucket}")
 
 

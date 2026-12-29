@@ -13,6 +13,14 @@ from cloud.tables import LAYERS, create_table
 KEYS = {"region_name": "eu-north-1", "aws_access_key_id": "fake", "aws_secret_access_key": "fake"}
 
 
+PRIVATE = {"BlockPublicAcls": True, "IgnorePublicAcls": True, "BlockPublicPolicy": True, "RestrictPublicBuckets": True}
+
+
+def add_privacy(stub, block=PRIVATE, ownership="BucketOwnerEnforced"):
+    stub.add_response("get_public_access_block", {"PublicAccessBlockConfiguration": block})
+    stub.add_response("get_bucket_ownership_controls", {"OwnershipControls": {"Rules": [{"ObjectOwnership": ownership}]}})
+
+
 @pytest.fixture
 def stubbed():
     clients = {name: boto3.client(name, **KEYS) for name in ("freetier", "s3", "athena")}
@@ -69,13 +77,32 @@ def test_the_bucket_is_private_and_queries_are_limited(stubbed):
     stubs["s3"].add_response("create_bucket", {}, {
         "Bucket": "disjonova-test", "CreateBucketConfiguration": {"LocationConstraint": "eu-north-1"}})
     stubs["s3"].add_response("put_public_access_block", {}, {
-        "Bucket": "disjonova-test", "PublicAccessBlockConfiguration": {
-            "BlockPublicAcls": True, "IgnorePublicAcls": True, "BlockPublicPolicy": True, "RestrictPublicBuckets": True}})
+        "Bucket": "disjonova-test", "PublicAccessBlockConfiguration": PRIVATE})
+    add_privacy(stubs["s3"])
     stubs["athena"].add_response("create_work_group", {}, {"Name": "disjonova", "Configuration": {
-        "EnforceWorkGroupConfiguration": True, "BytesScannedCutoffPerQuery": 100_000_000,
+        "EnforceWorkGroupConfiguration": True, "BytesScannedCutoffPerQuery": 10_000_000,
         "ManagedQueryResultsConfiguration": {"Enabled": True}, "PublishCloudWatchMetricsEnabled": False}})
     cloud.create_bucket(aws)
     cloud.create_workgroup(aws)
+
+
+@pytest.mark.parametrize("wrong", [{"block": {**PRIVATE, "BlockPublicPolicy": False}}, {"ownership": "ObjectWriter"}])
+def test_nothing_is_sent_to_a_bucket_that_is_not_private(stubbed, tmp_path, wrong):
+    aws, stubs = stubbed
+    add_privacy(stubs["s3"], **wrong)
+    with pytest.raises(SystemExit, match="not fully private"):
+        cli.publish(aws, tmp_path, "v1")
+
+
+def test_delete_after_a_creation_that_stopped_halfway(stubbed):
+    aws, stubs = stubbed
+    stubs["athena"].add_response("list_work_groups", {"WorkGroups": [{"Name": "primary"}]})
+    stubs["s3"].add_response("list_buckets", {"Buckets": [{"Name": "disjonova-test"}, {"Name": "other"}]})
+    stubs["s3"].add_response("list_objects_v2", {"Contents": [{"Key": "raw/a", "ETag": '"x"'}]})
+    stubs["s3"].add_response("delete_objects", {}, {
+        "Bucket": "disjonova-test", "Delete": {"Objects": [{"Key": "raw/a"}], "Quiet": True}})
+    stubs["s3"].add_response("delete_bucket", {}, {"Bucket": "disjonova-test"})
+    cli.delete(aws)
 
 
 def execution(state, **more):
@@ -146,6 +173,7 @@ def local_lake(tmp_path):
 def test_publish_twice(monkeypatch, local_lake):
     aws = cloud.Aws(None, FakeS3(), None, "eu-north-1", "disjonova-test")
     queries = []
+    monkeypatch.setattr(cloud, "check_private", lambda aws: None)
     monkeypatch.setattr(cloud, "run_sql", lambda aws, sql: queries.append((sql, len(aws.s3.objects))))
     cli.publish(aws, local_lake, "v1")
     assert "raw/changes/source=erp_fr/a.jsonl" in aws.s3.objects
@@ -162,6 +190,7 @@ def test_publish_twice(monkeypatch, local_lake):
 
 def test_nothing_is_published_if_the_pipeline_runs_at_the_same_time(monkeypatch, local_lake):
     aws = cloud.Aws(None, FakeS3(), None, "eu-north-1", "disjonova-test")
+    monkeypatch.setattr(cloud, "check_private", lambda aws: None)
     monkeypatch.setattr(cloud, "run_sql", lambda aws, sql: pytest.fail("a table was changed"))
     send = cloud.upload
 

@@ -163,7 +163,7 @@ Retard = heure de publication − heure de validation dans l'ERP, calculé pour 
 
 | Job | Ce qu'il vérifie | Tests |
 |---|---|---|
-| `postgresql` | générateur, batch et CDC, sur trois vrais PostgreSQL ; envoi vers AWS, sans connexion | 97 |
+| `postgresql` | générateur, batch et CDC, sur trois vrais PostgreSQL ; envoi vers AWS, sans connexion | 100 |
 | `spark` | unification, contrôle qualité et modèle en étoile, avec PySpark | 15 |
 
 Aucun mot de passe n'est enregistré dans GitHub : ils sont tirés au hasard à chaque lancement et disparaissent avec la machine. Le pipeline Airflow complet n'est pas lancé par GitHub Actions : il est testé en local.
@@ -181,7 +181,8 @@ python -m cloud check          # mêmes questions à Athena et à Spark, répons
 python -m cloud delete --yes   # tout supprimer
 ```
 
-- **Protection du budget :** avant chaque action, le programme demande à AWS le plan du compte. Si ce n'est pas un plan gratuit actif, ou si AWS ne répond pas, il s'arrête. Athena annule aussi toute requête qui lit plus de 100 Mo.
+- **Protection du budget :** avant chaque action, le programme demande à AWS le plan du compte. Si ce n'est pas un plan gratuit actif, ou si AWS ne répond pas, il s'arrête. Athena annule aussi toute requête qui lit plus de 10 Mo.
+- **Bucket privé :** l'accès public est bloqué, et le programme relit ce réglage dans AWS avant chaque envoi.
 - **Pas de table à moitié envoyée :** les fichiers vont dans un nouveau dossier (`version=...`), puis les tables sont redirigées vers lui, et l'ancien est supprimé. Limite : les neuf tables changent l'une après l'autre, pas toutes au même instant.
 - **Pas de robot Glue (crawler), qui est payant :** les colonnes sont écrites dans `cloud/tables.py`, et un test vérifie que ce sont bien celles que Spark produit.
 - Aucune clé AWS dans le projet : la connexion passe par `aws login`, avec des identifiants temporaires.

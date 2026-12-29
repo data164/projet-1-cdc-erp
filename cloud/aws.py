@@ -10,7 +10,7 @@ import boto3
 from cloud.tables import DATABASE
 
 WORKGROUP = "disjonova"
-MAX_BYTES_PER_QUERY = 100 * 1000 * 1000  # Athena cancels a query that reads more than 100 MB (0.0005 $)
+MAX_BYTES_PER_QUERY = 10 * 1000 * 1000  # Athena cancels a query that reads more. All our tables together: 2 MB
 USD_PER_TB_SCANNED = 5.0  # Stockholm, December 2026
 MIN_BILLED_BYTES = 10 * 1000 * 1000
 
@@ -71,6 +71,15 @@ def create_bucket(aws: Aws) -> None:
     # Already the default of AWS. Written here so that it does not depend on it
     aws.s3.put_public_access_block(Bucket=aws.bucket, PublicAccessBlockConfiguration={
         "BlockPublicAcls": True, "IgnorePublicAcls": True, "BlockPublicPolicy": True, "RestrictPublicBuckets": True})
+    check_private(aws)
+
+
+def check_private(aws: Aws) -> None:
+    """Read the settings back from AWS. Called before sending any file."""
+    block = aws.s3.get_public_access_block(Bucket=aws.bucket)["PublicAccessBlockConfiguration"]
+    rules = aws.s3.get_bucket_ownership_controls(Bucket=aws.bucket)["OwnershipControls"]["Rules"]
+    if len(block) != 4 or not all(block.values()) or rules != [{"ObjectOwnership": "BucketOwnerEnforced"}]:
+        raise SystemExit(f"the bucket is not fully private, nothing was sent: {block}, {rules}")
 
 
 def list_objects(aws: Aws, prefix: str) -> dict[str, str]:
@@ -100,6 +109,12 @@ def delete_objects(aws: Aws, keys: list[str]) -> None:
             raise SystemExit(f"S3 could not delete {len(errors)} files: {errors[0]}")
 
 
+def delete_bucket(aws: Aws) -> None:
+    if aws.bucket in [bucket["Name"] for bucket in aws.s3.list_buckets()["Buckets"]]:
+        delete_objects(aws, list(list_objects(aws, "")))
+        aws.s3.delete_bucket(Bucket=aws.bucket)
+
+
 # ---------- Athena ----------
 
 
@@ -110,6 +125,13 @@ def create_workgroup(aws: Aws) -> None:
         "ManagedQueryResultsConfiguration": {"Enabled": True},  # results kept 24 hours by Athena, for free
         "PublishCloudWatchMetricsEnabled": False,
     })
+
+
+def delete_workgroup(aws: Aws) -> None:
+    """With its tables. It may not exist, if the creation stopped halfway."""
+    if WORKGROUP in [group["Name"] for group in aws.athena.list_work_groups()["WorkGroups"]]:
+        run_sql(aws, f"DROP DATABASE IF EXISTS {DATABASE} CASCADE")
+        aws.athena.delete_work_group(WorkGroup=WORKGROUP, RecursiveDeleteOption=True)
 
 
 def run_sql(aws: Aws, sql: str, pause: float = 1.0, timeout: float = 120.0) -> Result:
