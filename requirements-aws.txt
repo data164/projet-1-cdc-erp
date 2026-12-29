@@ -1,0 +1,2 @@
+# Only for python -m cloud. crt: needed to use the temporary credentials of "aws login"
+boto3[crt]==1.45.9

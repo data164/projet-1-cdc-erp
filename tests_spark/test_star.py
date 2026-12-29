@@ -3,7 +3,10 @@ from decimal import Decimal
 
 import pytest
 
+from pyspark.sql.types import StructType
+
 from analytics.star import build_star, check_star
+from cloud.tables import ANALYTICS
 from unify.config import load_config
 from unify.session import create_session
 
@@ -46,6 +49,13 @@ def test_star_schema(spark):
     assert {row["country_name"] for row in star["dim_customer"].collect()} == {"France", "États-Unis"}
     dates = star["dim_date"].orderBy("date").collect()
     assert (len(dates), dates[0]["date_key"], dates[-1]["date_key"]) == (730, 20260101, 20271231)
+
+
+def test_athena_declares_the_columns_that_spark_writes(spark):
+    star = build_star(spark, unified_tables(spark), CONFIG)
+    assert {name: table.dtypes for name, table in star.items()} == {
+        name: [(field.name, field.dataType.simpleString()) for field in StructType.fromDDL(columns)]
+        for name, columns in ANALYTICS.items()}
 
 
 def test_a_line_without_its_product_blocks_the_publication(spark):

@@ -5,7 +5,9 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from pyspark.sql.types import StructType
 
+from cloud.tables import PARTITIONED, UNIFIED
 from unify.config import load_config
 from unify.pipeline import build
 from unify.session import create_session
@@ -120,6 +122,17 @@ def test_the_same_order_becomes_identical_in_the_three_erps(lake, run):
     assert sorted((row["unit_price"], row["currency"]) for row in tables["order_lines"]) == [
         (Decimal("12.50"), "EUR"), (Decimal("12.50"), "EUR"), (Decimal("13.50"), "USD"),
     ]
+
+
+def test_athena_declares_the_columns_that_spark_writes(spark, lake):
+    result = build(spark, lake.directory, CONFIG)
+    written = {name: table.dtypes for name, table in result.tables.items()}
+    assert {name for name, columns in written.items() if ("source", "string") in columns} == PARTITIONED
+    # The column of the folders (source=erp_fr) is not in the files
+    written = {name: [column for column in columns if column[0] != "source"] for name, columns in written.items()}
+    assert {**written, "rejected_changes": result.rejects.dtypes} == {
+        name: [(field.name, field.dataType.simpleString()) for field in StructType.fromDDL(columns)]
+        for name, columns in UNIFIED.items()}
 
 
 def test_duplicates_order_of_commits_deletes_truncate_and_new_key(lake, run):

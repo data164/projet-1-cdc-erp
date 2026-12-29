@@ -163,7 +163,26 @@ Retard = heure de publication − heure de validation dans l'ERP, calculé pour 
 
 | Job | Ce qu'il vérifie | Tests |
 |---|---|---|
-| `postgresql` | générateur, batch et CDC, sur trois vrais PostgreSQL | 80 |
-| `spark` | unification, contrôle qualité et modèle en étoile, avec PySpark | 13 |
+| `postgresql` | générateur, batch et CDC, sur trois vrais PostgreSQL ; envoi vers AWS, sans connexion | 97 |
+| `spark` | unification, contrôle qualité et modèle en étoile, avec PySpark | 15 |
 
 Aucun mot de passe n'est enregistré dans GitHub : ils sont tirés au hasard à chaque lancement et disparaissent avec la machine. Le pipeline Airflow complet n'est pas lancé par GitHub Actions : il est testé en local.
+
+## Publier dans S3 et interroger avec Athena
+
+> Code prêt et testé sans connexion. Il n'a pas encore été lancé sur un vrai compte AWS.
+
+```
+python -m cloud plan           # fichiers à envoyer et coût estimé, sans connexion à AWS
+python -m cloud status         # plan du compte et crédits restants
+python -m cloud create --yes   # un bucket S3 privé et un groupe de travail Athena
+python -m cloud publish        # envoyer les trois couches, puis mettre à jour les tables
+python -m cloud check          # mêmes questions à Athena et à Spark, réponses comparées
+python -m cloud delete --yes   # tout supprimer
+```
+
+- **Protection du budget :** avant chaque action, le programme demande à AWS le plan du compte. Si ce n'est pas un plan gratuit actif, ou si AWS ne répond pas, il s'arrête. Athena annule aussi toute requête qui lit plus de 100 Mo.
+- **Pas de table à moitié envoyée :** les fichiers vont dans un nouveau dossier (`version=...`), puis les tables sont redirigées vers lui, et l'ancien est supprimé. Limite : les neuf tables changent l'une après l'autre, pas toutes au même instant.
+- **Pas de robot Glue (crawler), qui est payant :** les colonnes sont écrites dans `cloud/tables.py`, et un test vérifie que ce sont bien celles que Spark produit.
+- Aucune clé AWS dans le projet : la connexion passe par `aws login`, avec des identifiants temporaires.
+- L'envoi se lance à la main, pipeline en pause, et non toutes les 5 minutes, pour économiser les crédits.

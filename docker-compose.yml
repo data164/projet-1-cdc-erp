@@ -79,6 +79,7 @@ services:
       - ./analytics:/app/analytics:ro
       - ./quality:/app/quality:ro
       - ./config:/app/config:ro
+      - ./cloud:/app/cloud:ro
       - ./tests_spark:/app/tests_spark:ro
       - ./data/lake:/app/data/lake
       - ./data/export:/app/data/export

@@ -19,6 +19,7 @@ ANALYTICS, EXPORT = Path("data/lake/analytics"), Path("data/export/powerbi")
 METHODS = Path("data/lake/reports/method_comparison.jsonl")  # written by experiments.euro_error
 METHODS_SCHEMA = "source_erp string, country_name string, method string, measure string, amount_eur decimal(14,2), error_eur decimal(14,2)"
 PUBLICATIONS = Path("data/lake/reports/publications.jsonl")
+ANSWERS = Path("data/lake/reports/answers.json")  # python -m cloud check compares them with Athena
 QUESTIONS = Path(__file__).parent / "questions"
 
 
@@ -56,10 +57,16 @@ def main() -> None:
         table.createOrReplaceTempView(name)
         print(f"{name:<18} {table.count():>6} rows")
     record_publication()
+    answers = {}
     for path in sorted(QUESTIONS.glob("*.sql")):
         query = path.read_text(encoding="utf-8")
         print(f"\n===== {path.name}\n{query}")
-        spark.sql(query).show(50, truncate=False)
+        result = spark.sql(query)
+        result.show(50, truncate=False)
+        answers[path.stem] = [[None if value is None else str(value) for value in row] for row in result.collect()]
+    rows = {name: spark.read.parquet(str(UNIFIED / name)).count() for name in [*unified, "rejected_changes"]}
+    rows |= {name: table.count() for name, table in star.items()}
+    ANSWERS.write_text(json.dumps({"rows": rows, "questions": answers}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"done in {time.monotonic() - started:.0f} s")
 
 
