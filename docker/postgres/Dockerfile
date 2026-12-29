@@ -7,4 +7,5 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Runs once, when the data directory is created.
-COPY init/00_allow_replication.sh /docker-entrypoint-initdb.d/00_allow_replication.sh
+# --chmod: Git on Windows does not mark the script as executable, and Linux would then run it differently.
+COPY --chmod=755 init/00_allow_replication.sh /docker-entrypoint-initdb.d/00_allow_replication.sh

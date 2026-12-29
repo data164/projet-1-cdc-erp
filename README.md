@@ -156,3 +156,14 @@ Retard = heure de publication − heure de validation dans l'ERP, calculé pour 
 - **Objectif de 10 minutes : atteint en fonctionnement normal, pas pendant une panne de 5 minutes.**
 - Après le redémarrage du lecteur, tous les changements de la panne sont reçus en 1,5 s et publiés en **5 min 03 s**.
 - Aucune perte : 24 650 lignes de commande dans les ERP, 24 636 publiées à l'identique. Les 14 autres sont dans la table des rejets, avec leur raison.
+
+## Tests automatiques
+
+À chaque push, GitHub Actions lance deux jobs sur des machines Linux neuves (`.github/workflows/tests.yml`) :
+
+| Job | Ce qu'il vérifie | Tests |
+|---|---|---|
+| `postgresql` | générateur, batch et CDC, sur trois vrais PostgreSQL | 80 |
+| `spark` | unification, contrôle qualité et modèle en étoile, avec PySpark | 13 |
+
+Aucun mot de passe n'est enregistré dans GitHub : ils sont tirés au hasard à chaque lancement et disparaissent avec la machine. Le pipeline Airflow complet n'est pas lancé par GitHub Actions : il est testé en local.

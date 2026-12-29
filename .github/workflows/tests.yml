@@ -1,0 +1,51 @@
+name: tests
+
+on:
+  push:
+  workflow_dispatch: # manual start, from the Actions tab
+
+# The workflow only reads the code
+permissions:
+  contents: read
+
+# A new push on the same branch cancels the previous run: no minutes wasted
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgresql:
+    name: Generator, batch and CDC on real PostgreSQL servers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15 # a blocked test must not use up the free minutes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Create .env with random passwords, thrown away with the machine
+        run: |
+          sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" \
+              -e "s/^CDC_PASSWORD=.*/CDC_PASSWORD=$(openssl rand -hex 16)/" .env.example > .env
+      - run: pip install -r requirements-dev.txt
+      - name: Start the three ERPs
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - run: python -m pytest
+      - name: Show the logs of the ERPs
+        if: failure()
+        run: docker compose logs --tail 100
+
+  spark:
+    name: Unification, quality and star schema with PySpark
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Compose wants every variable of .env, but this job starts no database
+      - run: cp .env.example .env
+      - run: docker compose build spark
+      - run: docker compose run --rm spark python3 -m pytest tests_spark
