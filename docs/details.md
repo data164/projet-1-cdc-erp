@@ -28,7 +28,7 @@ python -m batch loss                  # comparer à nouveau les ERP et leur copi
 python -m batch order erp_fr CMD-001225   # chercher une commande dans l'ERP, dans la copie et dans le registre
 ```
 
-J'ai mesuré la perte avec la graine 42, après 500 opérations.
+La perte a été mesurée avec la graine 42, après 500 opérations.
 
 | | erp_fr | erp_de | erp_us |
 |---|---|---|---|
@@ -50,7 +50,7 @@ python -m cdc status                     # retard de lecture et place restante a
 python -m experiments.compare --yes      # batch et CDC sur les mêmes opérations (vide puis remplit les ERP)
 ```
 
-J'ai comparé les deux méthodes avec la graine 42, sur les mêmes ERP et les mêmes 960 opérations par ERP. J'ai coupé le lecteur deux fois pendant l'expérience.
+Les deux méthodes ont été comparées avec la graine 42, sur les mêmes ERP et les mêmes 960 opérations par ERP. Le lecteur a été coupé deux fois pendant l'expérience.
 
 | | erp_fr | erp_de | erp_us |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Un changement inutilisable va dans `rejected_changes`, avec sa raison et la vale
 
 La principale limite est que la couche unifiée est entièrement recalculée à chaque fois.
 
-Le 26/12/2026, j'ai ajouté des commandes volontairement fausses avec `python -m generator defects`. Voici les lignes rejetées.
+Des commandes volontairement fausses ont été ajoutées le 26/12/2026 avec `python -m generator defects`. Voici les lignes rejetées.
 
 | Raison | Lignes rejetées |
 |---|---|
@@ -118,7 +118,7 @@ Les questions sont en SQL dans `analytics/questions/`. Une clé en double, une l
 
 ### Ce que coûte l'erreur du batch
 
-J'ai converti la perte en euros, au même moment et sur les mêmes opérations que la comparaison du batch et du CDC. Le tableau donne le total des trois ERP.
+La perte a aussi été convertie en euros, au même moment et sur les mêmes opérations que la comparaison du batch et du CDC. Le tableau donne le total des trois ERP.
 
 | | Vrai total | Batch | Erreur du batch | Erreur du CDC |
 |---|---|---|---|---|
@@ -161,7 +161,7 @@ Avant de lancer `python -m cdc read` ou `experiments.compare` sur le PC, il faut
 python -m experiments.lag      # environ 40 minutes, avec les services du profil pipeline
 ```
 
-Le retard est le temps entre la validation d'une transaction dans l'ERP et sa publication. Je l'ai calculé pour chaque transaction, sur un PC portable sur batterie, avec 0,2 opération par seconde et par ERP et un passage Airflow toutes les 5 minutes.
+Le retard est le temps entre la validation d'une transaction dans l'ERP et sa publication. Il a été calculé pour chaque transaction, sur un PC portable sur batterie, avec 0,2 opération par seconde et par ERP et un passage Airflow toutes les 5 minutes.
 
 | Situation | Transactions | Médiane | 95 % sous | Maximum |
 |---|---|---|---|---|
@@ -181,11 +181,11 @@ Il n'y a aucune perte. Sur 24 650 lignes de commande dans les ERP, 24 636 sont p
 | `postgresql` | générateur, batch et CDC sur trois vrais PostgreSQL, et envoi vers AWS sans connexion | 100 |
 | `spark` | unification, contrôle qualité et modèle en étoile, avec PySpark | 16 |
 
-Aucun mot de passe n'est enregistré dans GitHub. Ils sont tirés au hasard à chaque lancement et disparaissent avec la machine. Le pipeline Airflow complet n'est pas lancé par GitHub Actions, je l'ai testé en local.
+Aucun mot de passe n'est enregistré dans GitHub. Ils sont tirés au hasard à chaque lancement et disparaissent avec la machine. Le pipeline Airflow complet n'est pas lancé par GitHub Actions, mais il a été testé en local.
 
 ## Publier dans S3 et interroger avec Athena
 
-J'ai lancé l'envoi le 29/12/2026, sur un compte AWS en plan gratuit, à Stockholm (`eu-north-1`).
+L'envoi a été fait le 29/12/2026, sur un compte AWS en plan gratuit, à Stockholm (`eu-north-1`).
 
 | Mesure | Résultat |
 |---|---|

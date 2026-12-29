@@ -22,7 +22,7 @@ Je voulais 0 % de perte entre les ERP et les données d'analyse, avec moins de 1
 
 ## Architecture
 
-<img src="docs/captures/architecture.png" width="600" alt="Schéma du pipeline. Les 3 ERP PostgreSQL (France, Allemagne, États-Unis) envoient leur journal des changements au lecteur CDC en Python, qui tourne en continu. Chaque changement va dans la couche brute, puis dans la couche unifiée, avec des formats et une devise communs. Les changements rejetés sont gardés avec leur raison. Si le contrôle qualité est bon, la couche analytique est publiée, avec ses faits et ses dimensions. S'il est mauvais, la publication est bloquée et une alerte est écrite. Les trois couches sont envoyées à la main vers S3 et Athena.">
+<img src="docs/captures/architecture.png" width="600" alt="Schéma du pipeline. Le lecteur CDC en Python tourne en continu, en dehors d'Airflow. Il lit le journal des changements des 3 ERP PostgreSQL (France, Allemagne, États-Unis) et écrit chaque changement dans la couche brute. Toutes les 5 minutes, Airflow lance trois étapes. L'unification produit la couche unifiée, avec des formats et une devise communs, et garde les changements rejetés avec leur raison. Le contrôle qualité vérifie ensuite les données. S'il est bon, la publication produit la couche analytique, avec ses faits et ses dimensions. S'il est mauvais, la publication est bloquée et une alerte est écrite dans un fichier. Les trois couches sont envoyées à la main vers S3 et Athena.">
 
 Le lecteur CDC tourne en permanence. Toutes les 5 minutes, Airflow lance PySpark pour unifier les données, les contrôler, puis les publier.
 
@@ -34,13 +34,13 @@ Pour le SQL dans le cloud, j'ai pris Athena plutôt que Redshift, parce qu'il in
 
 ## Fiabilité
 
-Le lecteur écrit chaque changement sur le disque avant de le confirmer à PostgreSQL. S'il s'arrête entre les deux, il peut recevoir un changement deux fois, mais il n'en perd pas. Les doublons sont retirés ensuite. Je l'ai testé avec deux coupures.
+Le lecteur écrit chaque changement sur le disque avant de le confirmer à PostgreSQL. S'il s'arrête entre les deux, il peut recevoir un changement deux fois, mais il n'en perd pas. Les doublons sont retirés ensuite. Ce comportement a été testé avec deux coupures.
 
-Les changements inutilisables, par exemple avec une devise inconnue, vont dans une table de rejets avec la raison. S'il y en a trop, la publication est bloquée et la direction garde les derniers chiffres valides. Je l'ai testé en cassant la devise de 300 commandes.
+Les changements inutilisables, par exemple avec une devise inconnue, vont dans une table de rejets avec la raison. S'il y en a trop, la publication est bloquée et la direction garde les derniers chiffres valides. Ce blocage a été testé en cassant la devise de 300 commandes.
 
 GitHub Actions lance 116 tests à chaque push.
 
-Voici dix passages du pipeline dans Airflow. Le passage en rouge est une panne que j'ai provoquée en arrêtant le lecteur CDC. La première tâche a échoué, donc rien n'a été publié, et le passage suivant a fonctionné normalement.
+Voici dix passages du pipeline dans Airflow. Le passage en rouge est une panne volontaire, avec le lecteur CDC arrêté. La première tâche a échoué, donc rien n'a été publié, et le passage suivant a fonctionné normalement.
 
 ![Grille Airflow avec neuf passages réussis et un échec volontaire](docs/captures/airflow-grille.png)
 
@@ -59,7 +59,7 @@ Ces chiffres dépendent des réglages du générateur de données (10 % de suppr
 
 ### Dans AWS
 
-J'ai envoyé les trois couches (brute, unifiée, analytique) dans S3, soit 413 fichiers et 16 Mo, en 1 min 55 s.
+Les trois couches (brute, unifiée, analytique) ont été envoyées dans S3, soit 413 fichiers et 16 Mo, en 1 min 55 s.
 
 ![Les dossiers raw, unified et analytics dans S3](docs/captures/s3-trois-couches.png)
 
@@ -75,7 +75,7 @@ Le stockage est privé, et un accès sans connexion est refusé.
 
 ![Blocage de tous les accès publics activé sur le bucket S3](docs/captures/s3-bucket-prive.png)
 
-Le projet a coûté 0 €. Tout tourne en local, sauf S3 et Athena, que j'ai utilisés avec les crédits du plan gratuit d'AWS. Chaque requête Athena est limitée à 10 Mo lus, et le programme refuse d'agir si le compte n'est plus en plan gratuit.
+Le projet a coûté 0 €. Tout tourne en local, sauf S3 et Athena, utilisés avec les crédits du plan gratuit d'AWS. Chaque requête Athena est limitée à 10 Mo lus, et le programme refuse d'agir si le compte n'est plus en plan gratuit.
 
 ## Limites
 
@@ -85,7 +85,7 @@ Le projet a coûté 0 €. Tout tourne en local, sauf S3 et Athena, que j'ai uti
 - Spark et Airflow tournent sur un seul PC.
 - Le taux de change est fixe et fictif (1 EUR = 1,08 USD).
 - L'envoi vers AWS se fait à la main. Le retard mesuré concerne donc le résultat local, pas Athena.
-- Je n'ai chronométré qu'une seule panne.
+- Une seule panne a été chronométrée.
 
 ## Améliorations
 
