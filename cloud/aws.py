@@ -7,9 +7,10 @@ from pathlib import Path
 
 import boto3
 
-from cloud.tables import DATABASE
+from cloud.tables import DATABASE, LAYERS
 
 WORKGROUP = "disjonova"
+FOLDERS = ("raw/", *(f"{layer}/" for layer in LAYERS))  # everything this project writes in the bucket
 MAX_BYTES_PER_QUERY = 10 * 1000 * 1000  # Athena cancels a query that reads more. All our tables together: 2 MB
 USD_PER_TB_SCANNED = 5.0  # Stockholm, December 2026
 MIN_BILLED_BYTES = 10 * 1000 * 1000
@@ -109,10 +110,23 @@ def delete_objects(aws: Aws, keys: list[str]) -> None:
             raise SystemExit(f"S3 could not delete {len(errors)} files: {errors[0]}")
 
 
-def delete_bucket(aws: Aws) -> None:
-    if aws.bucket in [bucket["Name"] for bucket in aws.s3.list_buckets()["Buckets"]]:
-        delete_objects(aws, list(list_objects(aws, "")))
-        aws.s3.delete_bucket(Bucket=aws.bucket)
+def files_to_delete(aws: Aws) -> list[str] | None:
+    """Every file of the bucket, or None without a bucket. Stops if one of them belongs to something else."""
+    if aws.bucket not in [bucket["Name"] for bucket in aws.s3.list_buckets()["Buckets"]]:
+        return None
+    keys = list(list_objects(aws, ""))
+    others = [key for key in keys if not key.startswith(FOLDERS)]
+    if others:
+        places = sorted({key.split("/")[0] + "/" if "/" in key else key for key in others})
+        raise SystemExit(f"nothing was deleted: the bucket also holds {len(others)} files that do not belong to this "
+                         f"project, in {', '.join(places)}. The workgroup may be used by them too. Remove them first")
+    return keys
+
+
+def delete_bucket(aws: Aws, keys: list[str]) -> None:
+    """Only the files already checked. If another one has arrived since, S3 refuses to delete the bucket."""
+    delete_objects(aws, keys)
+    aws.s3.delete_bucket(Bucket=aws.bucket)
 
 
 # ---------- Athena ----------

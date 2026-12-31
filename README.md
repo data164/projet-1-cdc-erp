@@ -38,7 +38,7 @@ Le lecteur écrit chaque changement sur le disque avant de le confirmer à Postg
 
 Les changements inutilisables, par exemple avec une devise inconnue, vont dans une table de rejets avec la raison. S'il y en a trop, la publication est bloquée et la direction garde les derniers chiffres valides. Ce blocage a été testé en cassant la devise de 300 commandes.
 
-GitHub Actions lance 116 tests à chaque push.
+GitHub Actions lance 118 tests à chaque push.
 
 Voici dix passages du pipeline dans Airflow. Le passage en rouge est une panne volontaire, avec le lecteur CDC arrêté. La première tâche a échoué, donc rien n'a été publié, et le passage suivant a fonctionné normalement.
 

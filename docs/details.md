@@ -174,11 +174,11 @@ Il n'y a aucune perte. Sur 24 650 lignes de commande dans les ERP, 24 636 sont p
 
 ## Tests automatiques
 
-À chaque push, GitHub Actions lance 116 tests, répartis en deux jobs sur des machines Linux neuves (`.github/workflows/tests.yml`).
+À chaque push, GitHub Actions lance 118 tests, répartis en deux jobs sur des machines Linux neuves (`.github/workflows/tests.yml`).
 
 | Job | Ce qu'il vérifie | Tests |
 |---|---|---|
-| `postgresql` | générateur, batch et CDC sur trois vrais PostgreSQL, et envoi vers AWS sans connexion | 100 |
+| `postgresql` | générateur, batch et CDC sur trois vrais PostgreSQL, et envoi vers AWS sans connexion | 102 |
 | `spark` | unification, contrôle qualité et modèle en étoile, avec PySpark | 16 |
 
 Aucun mot de passe n'est enregistré dans GitHub. Ils sont tirés au hasard à chaque lancement et disparaissent avec la machine. Le pipeline Airflow complet n'est pas lancé par GitHub Actions, mais il a été testé en local.
@@ -205,7 +205,7 @@ python -m cloud status         # plan du compte et crédits restants
 python -m cloud create --yes   # un bucket S3 privé et un groupe de travail Athena
 python -m cloud publish        # envoyer les trois couches, puis mettre à jour les tables
 python -m cloud check          # mêmes questions à Athena et à Spark, réponses comparées
-python -m cloud delete --yes   # tout supprimer
+python -m cloud delete --yes   # tout supprimer, sauf si le bucket contient autre chose
 ```
 
 Pour ne rien payer, le programme demande à AWS le plan du compte avant chaque action. Si ce n'est pas un plan gratuit actif, ou si AWS ne répond pas, il s'arrête. Athena annule aussi toute requête qui lit plus de 10 Mo.
@@ -217,5 +217,7 @@ L'accès public au bucket est bloqué, et le programme relit ce réglage dans AW
 Les colonnes des tables sont définies dans `cloud/tables.py`. J'ai choisi de ne pas utiliser de robot Glue (crawler), parce qu'il est payant. Un test vérifie que ce sont bien les colonnes que Spark produit.
 
 J'ai aussi choisi de lancer l'envoi à la main, pipeline en pause, et non toutes les 5 minutes, pour économiser les crédits.
+
+Avant de supprimer, `delete` vérifie que le bucket contient seulement les dossiers de ce projet (`raw`, `unified` et `analytics`). Sinon, la commande s'arrête sans rien supprimer, y compris dans Athena, et donne le nom des autres dossiers.
 
 Athena crée une base vide nommée `default` à la première commande. Elle est gratuite, et `delete` ne la supprime pas.

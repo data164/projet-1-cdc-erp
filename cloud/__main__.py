@@ -5,7 +5,7 @@ status    plan of the account and remaining credits
 create    bucket and workgroup (asks for --yes)
 publish   send the files, then point the tables of Athena to them
 check     ask the same questions to Athena and to Spark, and compare the answers
-delete    remove everything created here (asks for --yes)
+delete    remove everything created here (asks for --yes). Stops if the bucket holds anything else
 """
 
 import argparse
@@ -119,8 +119,10 @@ def check(aws, answers: dict) -> None:
 def delete(aws) -> None:
     from cloud import aws as cloud
 
+    keys = cloud.files_to_delete(aws)  # first: it stops here if the bucket is shared
     cloud.delete_workgroup(aws)
-    cloud.delete_bucket(aws)
+    if keys is not None:
+        cloud.delete_bucket(aws, keys)
     print(f"deleted: tables, workgroup {cloud.WORKGROUP}, bucket {aws.bucket}")
 
 

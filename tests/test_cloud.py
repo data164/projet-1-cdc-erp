@@ -152,6 +152,9 @@ class FakeS3:
             del self.objects[item["Key"]]
         return {}
 
+    def list_buckets(self):
+        return {"Buckets": [{"Name": "disjonova-test"}]}
+
 
 @pytest.fixture
 def local_lake(tmp_path):
@@ -201,6 +204,17 @@ def test_nothing_is_published_if_the_pipeline_runs_at_the_same_time(monkeypatch,
     monkeypatch.setattr(cloud, "upload", upload_while_spark_writes)
     with pytest.raises(SystemExit, match="changed during the upload"):
         cli.publish(aws, local_lake, "v1")
+
+
+@pytest.mark.parametrize("other", ["project-2-charging/raw/a.json.gz", "raw_old/a.jsonl"])
+def test_delete_stops_when_the_bucket_holds_something_else(monkeypatch, other):
+    aws = cloud.Aws(None, FakeS3(), None, "eu-north-1", "disjonova-test")
+    monkeypatch.setattr(cloud, "delete_workgroup", lambda aws: pytest.fail("the workgroup was deleted"))
+    aws.s3.objects = {"raw/a": b"1", "unified/orders/b": b"2", "analytics/dim_date/c": b"3", other: b"4"}
+    before = aws.s3.objects.copy()
+    with pytest.raises(SystemExit, match=f"nothing was deleted.*{other.split('/')[0]}/"):
+        cli.delete(aws)
+    assert aws.s3.objects == before
 
 
 def test_compare_answers():
